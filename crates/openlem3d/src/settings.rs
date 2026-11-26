@@ -27,6 +27,9 @@ pub struct Settings {
     /// highlighting), and a change to the view ends the replay, as in the
     /// original. Free (false): the viewer moves the view freely (ours).
     pub original_replays: bool,
+    /// In the headset, moves to another camera view glide as on the
+    /// screen (ours); off, the view cuts there in the dark.
+    pub vr_glide: bool,
     /// Volumes and camera speed, 0–10 lights as on the original's sliders.
     pub music: u8,
     pub effects: u8,
@@ -338,6 +341,7 @@ impl Default for Settings {
             fps: false,
             rewind: true,
             original_replays: false,
+            vr_glide: true,
             music: 8,
             effects: 8,
             camera: 5,
@@ -489,6 +493,7 @@ impl Settings {
                 "fps" => s.fps = flag,
                 "rewind" => s.rewind = flag,
                 "replay_camera" => s.original_replays = v == "original",
+                "vr_glide" => s.vr_glide = flag,
                 "music" => s.music = level.unwrap_or(s.music),
                 "effects" => s.effects = level.unwrap_or(s.effects),
                 "camera" => s.camera = level.unwrap_or(s.camera),
@@ -527,7 +532,7 @@ impl Settings {
         let Some(path) = Self::path() else { return };
         let on = |b: bool| if b { "on" } else { "off" };
         let text = format!(
-            "fullscreen = {}\nmode = {}\npreset = {}\nresolution = {}\nfiltering = {}\nwaves = {}\nreflections = {}\nshadows = {}\nglow = {}\nsnow = {}\nsandstorm = {}\nwindows = {}\ncalibrated = {}\nfps = {}\nrewind = {}\nreplay_camera = {}\nmusic = {}\neffects = {}\ncamera = {}\nrating = {}\ncompleted = {}\nbest = {}\n",
+            "fullscreen = {}\nmode = {}\npreset = {}\nresolution = {}\nfiltering = {}\nwaves = {}\nreflections = {}\nshadows = {}\nglow = {}\nsnow = {}\nsandstorm = {}\nwindows = {}\ncalibrated = {}\nfps = {}\nrewind = {}\nreplay_camera = {}\nvr_glide = {}\nmusic = {}\neffects = {}\ncamera = {}\nrating = {}\ncompleted = {}\nbest = {}\n",
             on(self.fullscreen),
             self.mode.key(),
             self.graphics.preset.key(),
@@ -548,6 +553,7 @@ impl Settings {
             } else {
                 "free"
             },
+            on(self.vr_glide),
             self.music,
             self.effects,
             self.camera,
