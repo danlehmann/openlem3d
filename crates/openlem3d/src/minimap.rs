@@ -427,6 +427,8 @@ pub(crate) fn draw(w: &mut World) {
             &map.image,
             rgba_image(side as u32, side as u32, vec![255; side * side * 4]),
         );
+        // A fresh image is blank: whatever was drawn before is gone.
+        map.drawn_for = None;
     }
     if enhanced {
         // The terrain changes only as the simulation steps.
