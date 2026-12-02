@@ -3035,6 +3035,22 @@ impl Simulation {
             .find_map(|h| self.world.deflector_normal([x, feet + h, z]))
     }
 
+    /// The top of the highest brick in column `(x, z)` that a walker with
+    /// its feet at `feet` steps up onto (above its feet, within a step).
+    fn brick_step_up(&self, [x, z]: [i32; 2], feet: i32) -> Option<i32> {
+        self.world
+            .bricks
+            .iter()
+            .filter(|b| {
+                (b.min[0]..b.max[0]).contains(&x)
+                    && (b.min[2]..b.max[2]).contains(&z)
+                    && b.max[1] > feet
+                    && b.max[1] <= feet + STEP_UP + STEP_SLACK
+            })
+            .map(|b| b.max[1])
+            .max()
+    }
+
     fn walk(&mut self, l: &mut Lemming, me: usize, obstacles: &[Obstacle]) {
         let d = l.dir.delta();
         let landed = std::mem::take(&mut l.landed);
@@ -3142,12 +3158,17 @@ impl Simulation {
         // Deflectors: a walker meeting the diagonal face of a 45° wall turns a
         // quarter, as if reflected, once its centre reaches the face
         // (provisional). Their square backs are ordinary walls.
+        // A deflector under a brick the walker steps up onto is passed over:
+        // only its face above that brick turns it (verified: Practice
+        // "Builder" with a one-segment deflector under its staircase's last
+        // two bricks, 2026-12-02, the followers climbed on to the exit).
         let facing = |n: [i32; 2]| d[0] * n[0] + d[2] * n[1] < 0;
+        let from = self.brick_step_up(ahead, l.pos[1]).unwrap_or(l.pos[1]);
         if let Some(n) = self
-            .deflector_across(ahead[0], l.pos[1], ahead[1])
+            .deflector_across(ahead[0], from, ahead[1])
             .filter(|&n| facing(n))
         {
-            if self.deflector_across(next[0], l.pos[1], next[2]).is_some() {
+            if self.deflector_across(next[0], from, next[2]).is_some() {
                 // A climber climbs the face instead (the original: a climber
                 // landing from Taxing 20 "Death Slide"'s hatch climbed the
                 // deflector column the walkers are turned at). As at a wall,

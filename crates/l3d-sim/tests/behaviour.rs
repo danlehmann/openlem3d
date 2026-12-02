@@ -254,6 +254,31 @@ fn walkers_cross_a_staircase_from_the_side() {
 }
 
 #[test]
+fn walkers_step_up_onto_a_brick_over_a_deflector() {
+    // Walkers head +X on the floor (surface y = 2) towards a one-segment
+    // deflector (shape 7, its face towards them) whose top a brick lies
+    // level with: they step up onto the brick and walk on, as in the
+    // original, rather than being turned by the face under it.
+    // Shape 7 in the shape bits, rotation 2: the face towards −X/−Z.
+    const DEFLECTOR: u16 = 7 << 2 | 2;
+    let mut sim = open_level(1)
+        .block(22, 2, 16, FLOOR, DEFLECTOR, 0b0001)
+        .sim();
+    let floor = 2 * SUB;
+    let brick = |x: i32, bottom: i32| l3d_sim::Brick {
+        min: [x * SUB / 2, floor + bottom, 16 * SUB],
+        max: [x * SUB / 2 + SUB / 2, floor + bottom + SUB / 4, 17 * SUB],
+        id: 9,
+    };
+    sim.world.lay_brick(brick(44, 0));
+    sim.world.lay_brick(brick(45, SUB / 4));
+    run(&mut sim, 300);
+    let l = &sim.lemmings[0];
+    assert_eq!(l.dir, Dir::PosX);
+    assert!(l.pos[0] > 24 * SUB, "x = {}", l.pos[0] as f32 / SUB as f32);
+}
+
+#[test]
 fn digger_on_a_slope_starts_at_the_middle_of_its_ramp() {
     // A slope two cells long rising +X into a wall: a digger given low on
     // the first ramp starts at that ramp's middle, on the slope (verified in
