@@ -1584,6 +1584,11 @@ fn level_cut(level: &Level, x: usize, y: usize, z: usize) -> (f32, f32, u8) {
 /// observation); ours gets an underside a hair below so it shows from below.
 const BRICK_DRAWN_THICKNESS: f32 = 0.02;
 
+/// How far a brick's top is drawn above the simulated one, in units: a brick
+/// laid level with terrain shares that terrain's top plane, and the two
+/// would fight in the depth buffer.
+const BRICK_DRAWN_LIFT: f32 = 1.0 / 1024.0;
+
 /// The texture-set tile bricks show: wooden planks in a light frame, the
 /// planks lying across the way the builder went (the owner's comparison
 /// with the original; seen best from the lemming view).
@@ -1595,10 +1600,11 @@ fn brick_layer(bricks: &[l3d_sim::Brick], texture: RgbaImage) -> SceneLayer {
     let mut b = LayerBuilder::default();
     let sub = l3d_sim::SUB as f32;
     for brick in bricks {
-        let (mut lo, hi) = (
+        let (mut lo, mut hi) = (
             brick.min.map(|v| v as f32 / sub),
             brick.max.map(|v| v as f32 / sub),
         );
+        hi[1] += BRICK_DRAWN_LIFT;
         lo[1] = hi[1] - BRICK_DRAWN_THICKNESS;
         let p = |x: usize, y: usize, z: usize| {
             [[lo[0], hi[0]][x], [lo[1], hi[1]][y], [lo[2], hi[2]][z]]
