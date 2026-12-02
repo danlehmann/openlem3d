@@ -1117,8 +1117,9 @@ pub struct Game {
     /// Each lemming's place before the last tick, for drawing it
     /// moving smoothly over the step ([`Game::drawn_pos`]).
     prev_pos: Vec<[i32; 3]>,
-    /// Whether the last step left the level where it was or ran it back
-    /// (paused, the dial held still, running back) instead of a tick on.
+    /// Whether the last step left the level where it was (paused, the
+    /// dial held still, at the oldest snapshot) instead of a tick on or
+    /// back.
     held: bool,
     /// The way each lemming is drawn facing, turning towards the way it
     /// faces ([`Game::turn_yaws`]).
@@ -1373,6 +1374,8 @@ fn step_simulation(w: &mut World) {
         *replay = None;
         let before = sim.world.clone();
         rewind(sim, snapshots, 1);
+        // A tick back is a step too: lemmings are drawn going back over it.
+        *held = false;
         sim.world.take_changes();
         sim.world.take_bricks_changed();
         if before.same_terrain(&sim.world) && sim.tick > l3d_sim::HATCH_OPEN_TICKS as u64 {
@@ -1452,8 +1455,9 @@ impl Game {
     /// How far the game is through its current step towards the next, 0
     /// to 1, for drawing lemmings between their places; 1 (where they are)
     /// in Original mode, which moves them in steps as the original did, and
-    /// while the level is held or running back, so that nothing replays the
-    /// last tick's motion over and over.
+    /// while the level is held, so that nothing replays the last tick's
+    /// motion over and over. Running back, a step goes from the later
+    /// tick's places to the earlier one's.
     fn tick_progress(&self, enhanced: bool, overstep: f32) -> f32 {
         if enhanced && !self.held {
             overstep.clamp(0.0, 1.0)
