@@ -82,6 +82,7 @@ pub(crate) fn popup_pixels(confirm: &Confirm, screen: &crate::screen::Screen) ->
 /// Leaving the level closes the question.
 pub(crate) fn close(w: &mut World) {
     w.confirm.question = None;
+    w.confirm.asked = false;
     w.ui.remove_opt(&mut w.confirm.root);
 }
 

@@ -710,7 +710,9 @@ pub(crate) fn input(w: &mut World) {
 
     // The menu button opens the level's menu in either mode (`confirm`),
     // elsewhere it is Esc; pausing is the game's own key.
-    let in_level = w.state == crate::menu::AppState::Playing && !w.preview.active;
+    let in_level = w.state == crate::menu::AppState::Playing
+        && !w.preview.active
+        && !w.game.replay.as_ref().is_some_and(|r| r.demo.is_some());
     if menu && in_level {
         w.confirm.asked = true;
     }

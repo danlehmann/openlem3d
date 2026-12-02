@@ -1091,6 +1091,12 @@ pub fn fresh_level(w: &World) -> bool {
     w.current.loaded.is_none()
 }
 
+/// Where the head is in a headset: never, outside the headset build.
+#[cfg(not(all(target_os = "android", feature = "xr")))]
+fn no_headset() -> Option<(Vec3, f32)> {
+    None
+}
+
 /// The level being played.
 #[derive(Default)]
 pub struct Game {
@@ -1541,7 +1547,7 @@ fn update_lemming_sprites(w: &mut World) {
     #[cfg(all(target_os = "android", feature = "xr"))]
     let seen_from = xr::seen_from(w);
     #[cfg(not(all(target_os = "android", feature = "xr")))]
-    let seen_from: Option<(Vec3, f32)> = None;
+    let seen_from = no_headset();
     let headset = in_headset(w);
     let dt = w.e.time.real.delta_secs();
     w.game.turn_yaws(w.settings.enhanced(), dt);

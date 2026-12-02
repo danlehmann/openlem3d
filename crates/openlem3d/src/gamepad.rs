@@ -10,7 +10,8 @@
 //! and down the release rate; the left trigger runs the level back and the
 //! right one forward as fast as they are pulled (`backspace_rewind`); the
 //! right stick's click highlights the lemming nearest the middle again;
-//! View opens the options and Menu is Esc (the level's menu).
+//! View opens the options and Menu the level's menu, in either mode (a
+//! demo it ends, as any key).
 
 use l3d_engine::input::{KeyCode, MouseButton, PadButton};
 use l3d_engine::math::Vec2;
@@ -65,7 +66,7 @@ pub struct GamepadState {
     focus: Option<Vec2>,
     frame: Option<crate::ui::NodeId>,
     /// The screen the gamepad was last on: a new one starts afresh.
-    screen: Option<(AppState, bool)>,
+    screen: Option<(AppState, bool, bool)>,
     /// Both bumpers held to nuke: since when (real seconds), and the skill
     /// selected before the first of them stepped it.
     nuke_since: Option<f32>,
@@ -127,7 +128,10 @@ pub(crate) fn input(w: &mut World) {
     // Menu is Esc everywhere (owner: swapped with View, the options),
     // except that in a level it opens the level's menu in either mode
     // (`confirm`); B goes back outside levels; View closes the options again.
-    let in_level = w.state == AppState::Playing && !w.preview.active;
+    // In a level, not its preview nor a demo (which any key ends).
+    let in_level = w.state == AppState::Playing
+        && !w.preview.active
+        && !w.game.replay.as_ref().is_some_and(|r| r.demo.is_some());
     if in_level && pad.buttons.just_pressed(PadButton::Start) {
         w.confirm.asked = true;
     } else if pad.buttons.just_pressed(PadButton::Start)
@@ -367,7 +371,9 @@ fn buttons(w: &mut World, pad: &l3d_engine::input::Pad) {
     };
     let targets = w.ui.button_rects(within);
     // A new screen starts afresh.
-    let screen = (w.state, w.preview.active);
+    // The level's menu opening counts as a new screen: it starts on Cancel
+    // each time.
+    let screen = (w.state, w.preview.active, w.confirm.question.is_some());
     if w.gamepad.screen != Some(screen) {
         w.gamepad.screen = Some(screen);
         w.gamepad.focus = None;

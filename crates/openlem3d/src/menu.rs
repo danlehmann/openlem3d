@@ -329,16 +329,22 @@ pub(crate) fn menu_input(w: &mut World) {
             })
             .sum();
     delta -= touches.iter().map(|t| t.delta().y).sum::<f32>() / row_px;
-    // The mouse button held drags the list as a finger does (for a VR
-    // controller's trigger above all).
+    // The mouse button held on the rows drags the list as a finger does
+    // (for a VR controller's trigger above all), once it has moved further
+    // than a tap would.
     let (mouse, cursor) = (&w.e.input.mouse, w.e.window.cursor_position());
     if let Some(held) = &mut list.held
         && mouse.pressed(MouseButton::Left)
         && let Some(at) = cursor
     {
-        delta -= (at.y - held.last.y) / row_px;
-        held.last = at;
-        held.dragged |= at.distance(held.start) >= crate::touch::TAP_SLOP;
+        if !held.dragged && at.distance(held.start) >= crate::touch::TAP_SLOP {
+            held.dragged = true;
+            held.last = held.start;
+        }
+        if held.dragged {
+            delta -= (at.y - held.last.y) / row_px;
+            held.last = at;
+        }
     }
     // The keys move the highlighted row (the first press highlights the
     // top row shown), and the list scrolls to keep it in view.
@@ -403,7 +409,7 @@ pub(crate) fn menu_input(w: &mut World) {
     // alike, on letting go over the row it went down on.
     let row_at = |i: Option<usize>| i.and_then(|i| list.rows.get(i)).map(|&(_, r)| r);
     if mouse.just_pressed(MouseButton::Left) {
-        list.held = cursor.map(|at| Held {
+        list.held = cursor.filter(|_| hovered.is_some()).map(|at| Held {
             start: at,
             last: at,
             dragged: false,
