@@ -110,6 +110,22 @@ pub(crate) fn load_art(w: &mut World) {
     else {
         return;
     };
+    // The middle of each skill's drawing, over all its cells.
+    let skill_middles = SKILL_BUTTONS.map(|(_, cells)| {
+        let opaque = |x: usize| {
+            cells
+                .iter()
+                .filter_map(|&c| skills.get(c))
+                .any(|img| (0..img.height).any(|y| img.pixels[y * img.width + x] != 0))
+        };
+        let width = skills.get(cells[0]).map_or(0, |img| img.width);
+        let columns: Vec<usize> = (0..width).filter(|&x| opaque(x)).collect();
+        match (columns.first(), columns.last()) {
+            (Some(&a), Some(&b)) => (a + b + 1) as f32 / 2.0,
+            _ => width as f32 / 2.0,
+        }
+    });
+    w.panel.skill_middles = Some(skill_middles);
     let height_bar = images.add(indexed_image(&icons.height_bar, &pal, false));
     let knob = images.add(indexed_image(&icons.knob, &pal, false));
     let mut add = |img: &IndexedImage| images.add(indexed_image(img, &pal, true));
@@ -263,6 +279,10 @@ pub(crate) struct Panel {
     /// Laid out as the VR palette on the left hand ([`PALETTE`]) rather
     /// than over the screen.
     pub(crate) palette: bool,
+    /// Where each skill's lemming is drawn across its button's cells: the
+    /// middle of their opaque columns (pixels from the cell's left), so
+    /// that the palette's column can line them up.
+    skill_middles: Option<[f32; 9]>,
     /// Each [`Part`]'s node, holding its items.
     parts: Vec<(Part, NodeId)>,
     /// The parts closed by their dots; they stay closed from level to level.
@@ -579,9 +599,13 @@ fn scale(screen: &Screen) -> f32 {
 /// the minimap, smaller, under those; no height bar (the player's own
 /// height is the camera's) and no corner dots. Its size in original pixels,
 /// at the screen's top left.
-const PALETTE: Vec2 = Vec2::new(84.0, 272.0);
-/// The palette's skills: one under the other, this far apart.
-const PALETTE_SKILL_PITCH: f32 = 30.0;
+const PALETTE: Vec2 = Vec2::new(84.0, 310.0);
+/// The palette's skills: one under the other, this far apart, their
+/// drawings centred on this column, and room above the floater (the last)
+/// for its umbrella, which reaches out of its cell.
+const PALETTE_SKILL_PITCH: f32 = 32.0;
+const PALETTE_SKILL_MIDDLE: f32 = 16.0;
+const PALETTE_UMBRELLA_ROOM: f32 = 22.0;
 /// The palette's right-hand column: its left edge, and where the arrow, the
 /// face and the minimap go under it.
 const PALETTE_COLUMN_X: f32 = 36.0;
@@ -624,7 +648,7 @@ pub(crate) fn palette_fps(screen: &Screen) -> (Vec2, f32) {
 
 /// Where an element goes on the palette, and its size (original pixels);
 /// none for those it leaves out.
-fn palette_place(p: &PanelPos) -> Option<(Vec2, Vec2)> {
+fn palette_place(p: &PanelPos, middles: Option<&[f32; 9]>) -> Option<(Vec2, Vec2)> {
     let (at, size) = (p.at, p.size);
     if at.x >= BAR_X || size == Vec2::splat(3.0) {
         // The height bar, its knob and the dots.
@@ -646,14 +670,26 @@ fn palette_place(p: &PanelPos) -> Option<(Vec2, Vec2)> {
         let y = PALETTE_FACE_Y + at.y - 172.0;
         return Some((Vec2::new(PALETTE_COLUMN_X + at.x, y), size));
     }
-    // A skill's button, count or umbrella: its row turned into a column.
+    // A skill's button, count or umbrella: its row turned into a column,
+    // the button (and the umbrella with it) moved so that its drawing is in
+    // the column's middle; the counts stay put, lined up.
     let k = SKILL_BUTTONS
         .iter()
         .rposition(|&(x, _)| x <= at.x + 3.0)
         .unwrap_or(0);
     let x = SKILL_BUTTONS[k].0;
-    let y = at.y - SKILL_Y + PALETTE_SKILL_PITCH * k as f32;
-    Some((Vec2::new(at.x - x, y), size))
+    let count = at.y >= SKILL_Y + 16.0;
+    let shift = match middles {
+        Some(m) if !count => PALETTE_SKILL_MIDDLE - m[k],
+        _ => 0.0,
+    };
+    let room = if k == SKILL_BUTTONS.len() - 1 {
+        PALETTE_UMBRELLA_ROOM
+    } else {
+        0.0
+    };
+    let y = at.y - SKILL_Y + PALETTE_SKILL_PITCH * k as f32 + room;
+    Some((Vec2::new(at.x - x + shift, y), size))
 }
 
 /// Places every element: the skill row keeps to the bottom left, the
@@ -668,7 +704,8 @@ fn layout(w: &mut World) {
         let s = palette_scale(&w.screen);
         for (&id, p) in &panel.pos {
             let Some(n) = w.ui.get_mut(id) else { continue };
-            let (at, size) = palette_place(p).unwrap_or((Vec2::ZERO, Vec2::ZERO));
+            let (at, size) =
+                palette_place(p, panel.skill_middles.as_ref()).unwrap_or((Vec2::ZERO, Vec2::ZERO));
             n.node.left = px(at.x * s);
             n.node.top = px(at.y * s);
             n.node.width = px(size.x * s);
