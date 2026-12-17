@@ -1818,12 +1818,13 @@ struct Pristine {
 
 /// What the camera controls keep between frames: where the camera last
 /// stood clear of blocks (in this level, since the camera was last placed
-/// by the game), whether the preview was showing, the pointer travel of the
-/// two buttons held, the keys' eased moves and the spot a middle-button drag
-/// turns about.
+/// by the game), where the controls left it, whether the preview was
+/// showing, the pointer travel of the two buttons held, the keys' eased
+/// moves and the spot a middle-button drag turns about.
 #[derive(Default)]
 struct CameraControls {
     last_free: Option<Vec3>,
+    left_at: Option<Vec3>,
     previewing: bool,
     held: [Option<f32>; 2],
     eased: Vec4,
@@ -1901,6 +1902,14 @@ pub(crate) fn camera_controls(w: &mut World) {
         cam.smooth = settings.enhanced();
         if !cam.smooth {
             cam.finish_glide();
+        }
+        // Moved since the controls last left it, the camera was placed by
+        // the game (a ride's end, a camera switch, the lemming view): the
+        // way there is not walked from where it last stood clear, which may
+        // be beyond a wall (owner: on The Prisoner, a ride ending at the
+        // exit left the view outside the pyramid its cameras are shut in).
+        if cc.left_at != Some(cam.pos) {
+            *last_free = None;
         }
         // The preset keys switch cameras in `lemming_cam::toggle_keys`.
         let presets = [
@@ -2038,6 +2047,17 @@ pub(crate) fn camera_controls(w: &mut World) {
                 || side != 0.0
                 || notches != 0.0);
         if manual {
+            // A glide that crosses a wall (into a space closed off, as The
+            // Prisoner's pyramid is) is not left part way, where the view
+            // may be on the wrong side of it: it ends at its destination.
+            if cam
+                .glide
+                .as_ref()
+                .and_then(|g| g.route.as_ref())
+                .is_some_and(|r| r.cut.contains(&true))
+            {
+                cam.finish_glide();
+            }
             cam.glide = None;
         } else {
             if let Some((level, blocks, _)) = &game.terrain {
@@ -2091,6 +2111,7 @@ pub(crate) fn camera_controls(w: &mut World) {
         {
             info.slots[preset.0] = (cam.pos, cam.yaw);
         }
+        cc.left_at = Some(cam.pos);
         let aspect = screen.size.x / screen.size.y.max(1.0);
         let view = Mat4::look_to_rh(cam.pos, cam.forward(), Vec3::Y);
         let horizon = opts.horizon + cam.nod;
