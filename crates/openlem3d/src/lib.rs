@@ -609,7 +609,6 @@ impl World {
             }
             Playing => {
                 briefing::end_demo(self);
-                hud::skill_keys(self);
                 hud::nuke_key(self);
                 hud::assign_on_pointer(self);
                 hud::take_over(self);

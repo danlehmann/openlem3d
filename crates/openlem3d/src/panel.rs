@@ -743,11 +743,32 @@ fn buttons(w: &mut World) {
     let (preset, sfx, highlight) = (&w.preset, &mut w.sfx, &mut w.highlight);
     let (pending_turner, scene_camera, screen) = (&mut w.pending, &w.camera, &w.screen);
     let panel = &mut w.panel;
+    // F1–F9 press the skill buttons in panel order (keyboard mapping of the
+    // original unverified).
+    const SKILL_KEYS: [KeyCode; 9] = [
+        KeyCode::F1,
+        KeyCode::F2,
+        KeyCode::F3,
+        KeyCode::F4,
+        KeyCode::F5,
+        KeyCode::F6,
+        KeyCode::F7,
+        KeyCode::F8,
+        KeyCode::F9,
+    ];
+    let keys = &w.e.input.keys;
     let pressed: Vec<Action> = panel
         .actions
         .iter()
         .filter(|&&(id, _)| w.ui.just_pressed(id))
         .map(|&(_, a)| a)
+        .chain(
+            SKILL_KEYS
+                .iter()
+                .zip(Skill::ALL)
+                .filter(|&(k, _)| keys.just_pressed(*k))
+                .map(|(_, s)| Action::Skill(s)),
+        )
         .collect();
     let time = w.e.time.real;
     let _ = now;
@@ -792,10 +813,14 @@ fn buttons(w: &mut World) {
                     }
                     continue;
                 }
-                // A skill with none left can't be selected (verified). Paused,
-                // it is only selected, not given to the highlighted lemming.
+                // A skill with none left can't be selected (verified). While
+                // highlighting nothing is selected (riding along, verified):
+                // a skill picked with a lemming highlighted is given to it,
+                // and none while paused (ours); picked with none
+                // highlighted, it ends highlighting and is selected.
                 if sim.skills_left[s as usize] > 0 {
-                    match highlight.lemming.filter(|_| !paused) {
+                    match highlight.lemming.filter(|_| highlight.on) {
+                        Some(_) if paused => {}
                         // Given straight to the highlighted lemming, without
                         // selecting the skill (seen in the original); its
                         // button plays its animation once, and the next click
@@ -817,7 +842,14 @@ fn buttons(w: &mut World) {
                             }
                             sfx.play(if ok { "VOXFX/OK2" } else { "VOXFX/UH_UH1" });
                         }
-                        None => selected.set(Some(s)),
+                        None => {
+                            if highlight.on && lemming_cam.following().is_none() {
+                                *highlight = crate::hud::Highlight::default();
+                            }
+                            if !highlight.on {
+                                selected.set(Some(s));
+                            }
+                        }
                     }
                 }
             }

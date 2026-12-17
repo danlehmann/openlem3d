@@ -237,9 +237,10 @@ pub(crate) fn switch_camera(w: &mut World, to: usize) {
                 lemming,
                 saved: info.slots[to],
             };
-            // As riding along always does.
+            // As riding along always does, with nothing selected.
             highlight.on = true;
             highlight.lemming = Some(lemming);
+            w.selected.set(None);
         }
         None => {
             *cam = LemmingCam::Off;
@@ -268,6 +269,7 @@ pub(crate) fn follow(w: &mut World) {
     let f = &mut w.follow;
     let (started, sway, entered) = (&mut f.started, &mut f.sway, &mut f.entered);
     let (cam, highlight, view) = (&mut w.lemming_cam, &mut w.highlight, &mut w.view);
+    let selected = &mut w.selected;
     // `--follow N`: ride with lemming N as soon as it appears.
     if let Some(i) = opts.follow
         && !*started
@@ -278,17 +280,20 @@ pub(crate) fn follow(w: &mut World) {
             lemming: i,
             saved: (view.pos, view.yaw),
         };
-        // As riding along always does.
+        // As riding along always does, with nothing selected.
         highlight.on = true;
         highlight.lemming = Some(i);
+        selected.set(None);
     }
-    // `--highlight N`: highlight lemming N as soon as it appears.
+    // `--highlight N`: highlight lemming N as soon as it appears, with
+    // nothing selected.
     if let Some(i) = opts.highlight
         && !highlight.on
         && game.sim.as_ref().is_some_and(|s| s.lemmings.len() > i)
     {
         highlight.on = true;
         highlight.lemming = Some(i);
+        selected.set(None);
     }
     let Some(mut i) = cam.following() else {
         view.roll = 0.0;
@@ -331,6 +336,7 @@ pub(crate) fn follow(w: &mut World) {
         cam.follow(i, view);
         highlight.on = true;
         highlight.lemming = Some(i);
+        selected.set(None);
     }
     let l = &sim.lemmings[i];
     // Where the lemming is drawn, moving smoothly between the simulation's

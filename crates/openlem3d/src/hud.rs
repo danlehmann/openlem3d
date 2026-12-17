@@ -38,28 +38,6 @@ pub(crate) fn nuke_key(w: &mut World) {
     }
 }
 
-/// F1–F9 select skills in panel order (keyboard mapping of the original
-/// unverified).
-pub(crate) fn skill_keys(w: &mut World) {
-    let (keys, selected) = (&w.e.input.keys, &mut w.selected);
-    const KEYS: [KeyCode; 9] = [
-        KeyCode::F1,
-        KeyCode::F2,
-        KeyCode::F3,
-        KeyCode::F4,
-        KeyCode::F5,
-        KeyCode::F6,
-        KeyCode::F7,
-        KeyCode::F8,
-        KeyCode::F9,
-    ];
-    for (k, skill) in KEYS.iter().zip(Skill::ALL) {
-        if keys.just_pressed(*k) {
-            selected.set(Some(skill));
-        }
-    }
-}
-
 /// During a replay, a click or tap on the view hands control back to the
 /// player ("Click to Play"); the click itself does nothing else (skills are
 /// only given from the next one). A finger that landed on a button (the
