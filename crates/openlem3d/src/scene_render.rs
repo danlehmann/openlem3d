@@ -519,6 +519,8 @@ enum Which {
     Shadow,
     ShadowReset,
     ShadowMask,
+    /// After `Shadow`: the alpha under shadows back to the heat shimmer.
+    ShadowHeat,
     /// Halos: added onto what is drawn, behind what is in front (VR).
     Halo,
     /// Sheets of dust sweeping across the view in a sandstorm.
@@ -1060,8 +1062,8 @@ impl SceneGpu {
         // than each multiplying the last): the target's alpha set to 1 under
         // them, then the darkest's factor kept there (Min), then the colour
         // multiplied by it once and the alpha reset (a second circle over
-        // the same spot finds 1). The alpha was the heat shimmer's, lost
-        // under shadows on a desert level.
+        // the same spot finds 1). On a level with heat shimmer, a fourth
+        // draw then puts the alpha back to the ground's shimmer.
         let shadow = |label, entry, blend, write_mask| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(label),
@@ -1190,6 +1192,13 @@ impl SceneGpu {
                         operation: wgpu::BlendOperation::Min,
                     },
                 }),
+                wgpu::ColorWrites::ALPHA,
+            ),
+            // The alpha back to the ground's heat shimmer.
+            Which::ShadowHeat => shadow(
+                "scene shadows' heat",
+                "fs_shadow_heat",
+                None,
                 wgpu::ColorWrites::ALPHA,
             ),
             // What is there, times the darkest shadow's factor, once.
@@ -1909,6 +1918,10 @@ fn draw(
             Which::ShadowMask,
         ),
         (gpu.shadows.as_ref().is_some_and(|s| s.2 > 0), Which::Shadow),
+        (
+            gpu.shadows.as_ref().is_some_and(|s| s.2 > 0),
+            Which::ShadowHeat,
+        ),
         (gpu.halos.as_ref().is_some_and(|h| h.2 > 0), Which::Halo),
         (snow, Which::Snow),
         (storm, Which::Sand),
@@ -2150,7 +2163,12 @@ fn draw(
             pass.set_bind_group(0, atlas, &[]);
             pass.set_vertex_buffer(0, v.slice(..));
             pass.set_index_buffer(i.slice(..), wgpu::IndexFormat::Uint32);
-            for which in [Which::ShadowReset, Which::ShadowMask, Which::Shadow] {
+            for which in [
+                Which::ShadowReset,
+                Which::ShadowMask,
+                Which::Shadow,
+                Which::ShadowHeat,
+            ] {
                 pass.set_pipeline(scene_p(which));
                 pass.draw_indexed(0..*n, 0, 0..1);
             }

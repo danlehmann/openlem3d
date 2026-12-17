@@ -479,6 +479,16 @@ fn fs_shadow_cover(v: VOut) -> @location(0) vec4<f32> {
     return vec4(1.0);
 }
 
+/// A shadow's circle with the heat shimmer of the ground under it in the
+/// alpha (`heat_of`).
+@fragment
+fn fs_shadow_heat(v: VOut) -> @location(0) vec4<f32> {
+    if (length(v.uv) >= 1.0) {
+        discard;
+    }
+    return vec4(vec3(1.0), heat_of(v.world));
+}
+
 // Halos (ours, in a headset): a disc round each light, facing the eye and
 // brought towards it by its radius, so that the wall the light is on does
 // not cut it in half; its light is added to what is behind it.
